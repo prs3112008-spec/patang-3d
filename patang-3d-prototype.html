@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Patang 3D - Pipa Combate Style Prototype</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; touch-action: none; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #1e3c72; font-family: system-ui, -apple-system, sans-serif; }
+    #canvas-container { width: 100%; height: 100%; position: relative; }
+    
+    /* Minimal HUD */
+    #hud {
+      position: absolute; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10; color: #fff;
+    }
+    .badge {
+      background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.2); border-radius: 12px;
+      padding: 8px 12px; font-size: 13px; line-height: 1.4;
+    }
+    .badge strong { color: #fbbf24; }
+    #tension-bar-wrap {
+      width: 120px; height: 8px; background: rgba(255,255,255,0.2);
+      border-radius: 99px; overflow: hidden; margin-top: 5px;
+    }
+    #tension-bar {
+      height: 100%; width: 50%; background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444);
+      transition: width 0.05s linear;
+    }
+
+    /* Bottom-Right Swipe Zone Indicator (subtle, no fixed buttons) */
+    #swipe-zone-hint {
+      position: absolute; bottom: 18px; right: 18px; width: 145px; height: 145px;
+      border: 1.5px dashed rgba(255,255,255,0.28); border-radius: 22px;
+      background: rgba(255,255,255,0.04); pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.7); font-size: 11px; text-align: center; gap: 6px;
+      z-index: 10;
+    }
+    #swipe-zone-hint.active {
+      border-color: #fbbf24; background: rgba(251, 191, 36, 0.12); color: #fff;
+    }
+
+    /* Left-side Steer Hint */
+    #steer-hint {
+      position: absolute; bottom: 18px; left: 18px;
+      background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px; padding: 8px 12px; color: rgba(255,255,255,0.8);
+      font-size: 11px; pointer-events: none; z-index: 10;
+    }
+
+    /* Start / Audio Unlock Overlay */
+    #start-overlay {
+      position: absolute; inset: 0; background: rgba(10, 18, 35, 0.72);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 30; color: #fff; text-align: center; padding: 20px;
+    }
+    #start-btn {
+      margin-top: 16px; background: #f59e0b; color: #111827; font-weight: 700;
+      border: none; padding: 12px 28px; border-radius: 999px; font-size: 15px; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(245,158,11,0.4);
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="hud">
+    <div class="badge">
+      <div><strong>STATE:</strong> <span id="state-label">DRIFT</span></div>
+      <div><strong>DISTANCE:</strong> <span id="dist-label">6.5</span> m</div>
+      <div><strong>TENSION:</strong> <span id="tension-label">0.50</span></div>
+      <div id="tension-bar-wrap"><div id="tension-bar"></div></div>
+    </div>
+    <div class="badge" style="text-align:right;">
+      <div><strong>WIND:</strong> 14 km/h ↗</div>
+      <div><strong>FPS:</strong> <span id="fps-label">60</span></div>
+    </div>
+  </div>
+
+  <div id="steer-hint">LEFT HALF: Drag Left/Right to Steer</div>
+  <div id="swipe-zone-hint">
+    <span>▲ DHEEL (Forward)</span>
+    <span style="font-size:18px;opacity:0.8;">◎</span>
+    <span>▼ KHEENCH (Pull)</span>
+  </div>
+
+  <div id="start-overlay">
+    <h1 style="font-size:28px;margin-bottom:8px;">Patang 3D</h1>
+    <p style="max-width:340px;font-size:14px;color:#cbd5e1;">
+      Bottom-right thumb drag: <b>Neeche pull = Kheench</b>, <b>Upar drag = Dheel</b>.<br>
+      Left half drag: Steer patang left/right.
+    </p>
+    <button id="start-btn">FLY KITE</button>
+  </div>
+
+  <script>
+    // --- 1. SCENE, CAMERA & RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.FogExp2(0xcbe8ff, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
+    // Fixed rooftop camera angle
+    camera.position.set(0, 2.2, 6.2);
+    camera.lookAt(0, 4.5, -10);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // --- 2. LIGHTING ---
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd4a373, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff3d6, 1.2);
+    sunLight.position.set(18, 28, 12);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    // --- 3. ROOFTOP ENVIRONMENT ---
+    const roofGeo = new THREE.BoxGeometry(12, 0.5, 10);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9 });
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.position.set(0, -0.25, 4);
+    roof.receiveShadow = true;
+    scene.add(roof);
+
+    // Parapet wall
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6ccb2, roughness: 0.85 });
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(12, 1.0, 0.35), wallMat);
+    frontWall.position.set(0, 0.5, -0.8);
+    scene.add(frontWall);
+
+    // Distant buildings for depth
+    const bldgColors = [0x94a3b8, 0xcbd5e1, 0xd6ccc2, 0xadb5bd];
+    for (let i = 0; i < 16; i++) {
+      const h = 4 + Math.random() * 10;
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(3 + Math.random() * 4, h, 3 + Math.random() * 4),
+        new THREE.MeshStandardMaterial({ color: bldgColors[i % bldgColors.length], roughness: 0.95 })
+      );
+      b.position.set((i - 8) * 5.2 + (Math.random() - 0.5) * 2, h / 2 - 12, -16 - Math.random() * 24);
+      scene.add(b);
+    }
+
+    // --- 4. INDIAN PATANG (DIAMOND KITE + TAIL) ---
+    const kiteGroup = new THREE.Group();
+
+    const kiteShape = new THREE.Shape();
+    kiteShape.moveTo(0, 0.9);
+    kiteShape.lineTo(0.75, 0.05);
+    kiteShape.lineTo(0, -0.9);
+    kiteShape.lineTo(-0.75, 0.05);
+    kiteShape.closePath();
+
+    const kiteGeo = new THREE.ShapeGeometry(kiteShape);
+    const kiteMat = new THREE.MeshStandardMaterial({
+      color: 0xff5722, side: THREE.DoubleSide, roughness: 0.55
+    });
+    const kiteMesh = new THREE.Mesh(kiteGeo, kiteMat);
+    kiteGroup.add(kiteMesh);
+
+    // Center bamboo spine (thadda)
+    const spineMat = new THREE.MeshBasicMaterial({ color: 0x3e2723 });
+    const spineV = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.8, 0.03), spineMat);
+    kiteGroup.add(spineV);
+
+    // Bow bamboo (kaman)
+    const bowH = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.03, 0.03), spineMat);
+    bowH.position.set(0, 0.05, 0.01);
+    kiteGroup.add(bowH);
+
+    // Triangular tail (pooch)
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0, -0.88);
+    tailShape.lineTo(0.18, -1.25);
+    tailShape.lineTo(-0.18, -1.25);
+    tailShape.closePath();
+    const tailMesh = new THREE.Mesh(
+      new THREE.ShapeGeometry(tailShape),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+    );
+    kiteGroup.add(tailMesh);
+
+    kiteGroup.position.set(0, 5.2, -6.5);
+    scene.add(kiteGroup);
+
+    // --- 5. CHARKHI (ANCHOR POINT ON RIGHT HAND) ---
+    const anchorPos = new THREE.Vector3(0.65, 1.35, 3.6);
+    const charkhi = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.42, 16),
+      new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 })
+    );
+    charkhi.rotation.z = Math.PI / 2;
+    charkhi.position.copy(anchorPos);
+    scene.add(charkhi);
+
+    // --- 6. VERLET MANJA STRING PHYSICS ---
+    const NUM_NODES = 18;
+    const nodes = [];
+    for (let i = 0; i < NUM_NODES; i++) {
+      const t = i / (NUM_NODES - 1);
+      const pos = new THREE.Vector3().lerpVectors(anchorPos, kiteGroup.position, t);
+      nodes.push({ pos: pos.clone(), old: pos.clone() });
+    }
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(nodes.map(n => n.pos));
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, linewidth: 2 });
+    const manjaLine = new THREE.Line(lineGeo, lineMat);
+    scene.add(manjaLine);
+
+    // --- 7. GAME STATE & VARIABLES ---
+    let lineTension = 0.5;   // 0.2 = dheel (slack), 1.0 = kheench (tight)
+    let kiteDistance = 6.5;  // meters
+    let steerYaw = 0.0;      // -45 to +45 deg
+    let actionState = 'DRIFT'; // 'DRIFT' | 'KHEENCH' | 'DHEEL'
+
+    // Touch / Pointer Controls
+    let rightActive = false, rightId = null, rightStartY = 0;
+    let leftActive = false, leftId = null, leftLastX = 0;
+    const swipeHint = document.getElementById('swipe-zone-hint');
+
+    function handleStart(id, x, y) {
+      const w = window.innerWidth, h = window.innerHeight;
+      if (x > w * 0.5 && y > h * 0.45) {
+        rightActive = true; rightId = id; rightStartY = y;
+        swipeHint.classList.add('active');
+      } else if (x <= w * 0.5) {
+        leftActive = true; leftId = id; leftLastX = x;
+      }
+    }
+
+    function handleMove(id, x, y) {
+      if (rightActive && id === rightId) {
+        const deltaY = y - rightStartY;
+        if (deltaY > 28) {
+          actionState = 'KHEENCH';
+        } else if (deltaY < -28) {
+          actionState = 'DHEEL';
+        } else {
+          actionState = 'DRIFT';
+        }
+      }
+      if (leftActive && id === leftId) {
+        const dx = x - leftLastX;
+        leftLastX = x;
+        steerYaw = Math.max(-45, Math.min(45, steerYaw + dx * 0.22));
+      }
+    }
+
+    function handleEnd(id) {
+      if (rightActive && id === rightId) {
+        rightActive = false; rightId = null; actionState = 'DRIFT';
+        swipeHint.classList.remove('active');
+      }
+      if (leftActive && id === leftId) {
+        leftActive = false; leftId = null;
+      }
+    }
+
+    // Touch events (Android / Mobile)
+    window.addEventListener('touchstart', e => {
+      for (const t of e.changedTouches) handleStart(t.identifier, t.clientX, t.clientY);
+    }, { passive: false });
+    window.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) handleMove(t.identifier, t.clientX, t.clientY);
+    }, { passive: false });
+    window.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) handleEnd(t.identifier);
+    });
+
+    // Mouse fallback (Laptop testing)
+    window.addEventListener('mousedown', e => handleStart('mouse', e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => handleMove('mouse', e.clientX, e.clientY));
+    window.addEventListener('mouseup', () => handleEnd('mouse'));
+
+    // --- 8. PROCEDURAL WEB AUDIO (Placeholder for charkhi_spin.wav / wind_ambient.wav) ---
+    let audioCtx = null, charkhiGain = null, charkhiOsc = null;
+    function initAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      // Subtle wooden ratchet hum for Dheel
+      charkhiOsc = audioCtx.createOscillator();
+      charkhiOsc.type = 'sawtooth';
+      charkhiOsc.frequency.value = 18;
+      charkhiGain = audioCtx.createGain();
+      charkhiGain.gain.value = 0.0;
+      charkhiOsc.connect(charkhiGain);
+      charkhiGain.connect(audioCtx.destination);
+      charkhiOsc.start();
+    }
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      initAudio();
+      document.getElementById('start-overlay').style.display = 'none';
+    });
+
+    // --- 9. MAIN LOOP ---
+    const clock = new THREE.Clock();
+    let frameCount = 0, fpsTimer = 0;
+
+    const stateLabel = document.getElementById('state-label');
+    const distLabel = document.getElementById('dist-label');
+    const tensionLabel = document.getElementById('tension-label');
+    const tensionBar = document.getElementById('tension-bar');
+    const fpsLabel = document.getElementById('fps-label');
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Update tension, distance, and kite movement based on state
+      if (actionState === 'KHEENCH') {
+        lineTension = Math.min(1.0, lineTension + dt * 2.8);
+        kiteDistance = Math.max(4.0, kiteDistance - dt * 2.4);
+        kiteGroup.position.y += dt * 2.2;
+      } else if (actionState === 'DHEEL') {
+        lineTension = Math.max(0.2, lineTension - dt * 2.2);
+        kiteDistance = Math.min(18.0, kiteDistance + dt * 3.2);
+        kiteGroup.position.y -= dt * 0.6;
+        charkhi.rotation.x += dt * 14.0;
+      } else {
+        lineTension += (0.5 - lineTension) * dt * 2.0;
+      }
+
+      // Gentle wind sway & bounds
+      const windX = Math.sin(elapsed * 1.1) * 0.4;
+      const windY = Math.cos(elapsed * 0.8) * 0.25;
+      const targetX = Math.sin(THREE.MathUtils.degToRad(steerYaw)) * (kiteDistance * 0.8) + windX;
+      const targetZ = anchorPos.z - kiteDistance;
+      kiteGroup.position.x += (targetX - kiteGroup.position.x) * dt * 4.0;
+      kiteGroup.position.z += (targetZ - kiteGroup.position.z) * dt * 4.0;
+      kiteGroup.position.y = Math.max(2.6, Math.min(14.0, kiteGroup.position.y + windY * dt));
+
+      // Bank/tilt kite naturally
+      kiteGroup.rotation.z = THREE.MathUtils.degToRad(-steerYaw * 0.6) + Math.sin(elapsed * 2.0) * 0.06;
+      kiteGroup.rotation.x = actionState === 'KHEENCH' ? -0.18 : (actionState === 'DHEEL' ? 0.22 : 0.0);
+
+      // Update audio gain
+      if (charkhiGain) {
+        const targetGain = actionState === 'DHEEL' ? 0.04 : 0.0;
+        charkhiGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.04);
+      }
+
+      // Update Verlet Manja String (gravity slack driven by lineTension)
+      const gravitySlack = THREE.MathUtils.mapLinear(lineTension, 0.2, 1.0, 0.016, 0.0012);
+      const totalDist = anchorPos.distanceTo(kiteGroup.position);
+      const segLen = totalDist / (NUM_NODES - 1);
+
+      nodes[0].pos.copy(anchorPos);
+      nodes[NUM_NODES - 1].pos.copy(kiteGroup.position);
+
+      for (let i = 1; i < NUM_NODES - 1; i++) {
+        const n = nodes[i];
+        const vx = (n.pos.x - n.old.x) * 0.92;
+        const vy = (n.pos.y - n.old.y) * 0.92;
+        const vz = (n.pos.z - n.old.z) * 0.92;
+        n.old.copy(n.pos);
+        n.pos.x += vx;
+        n.pos.y += vy - gravitySlack;
+        n.pos.z += vz;
+      }
+
+      for (let iter = 0; iter < 5; iter++) {
+        for (let i = 0; i < NUM_NODES - 1; i++) {
+          const a = nodes[i].pos, b = nodes[i + 1].pos;
+          const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+          const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.0001;
+          const diff = (d - segLen) / d;
+          if (i !== 0) {
+            a.x += dx * diff * 0.5; a.y += dy * diff * 0.5; a.z += dz * diff * 0.5;
+          }
+          if (i + 1 !== NUM_NODES - 1) {
+            b.x -= dx * diff * 0.5; b.y -= dy * diff * 0.5; b.z -= dz * diff * 0.5;
+          }
+        }
+      }
+
+      const positions = manjaLine.geometry.attributes.position.array;
+      for (let i = 0; i < NUM_NODES; i++) {
+        positions[i * 3] = nodes[i].pos.x;
+        positions[i * 3 + 1] = nodes[i].pos.y;
+        positions[i * 3 + 2] = nodes[i].pos.z;
+      }
+      manjaLine.geometry.attributes.position.needsUpdate = true;
+
+      // Dynamic camera follow (subtle)
+      camera.lookAt(kiteGroup.position.x * 0.35, Math.max(3.5, kiteGroup.position.y * 0.65), -8);
+
+      // Update HUD
+      stateLabel.textContent = actionState;
+      distLabel.textContent = kiteDistance.toFixed(1);
+      tensionLabel.textContent = lineTension.toFixed(2);
+      tensionBar.style.width = `${(lineTension * 100).toFixed(0)}%`;
+
+      frameCount++; fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        fpsLabel.textContent = Math.round(frameCount / fpsTimer);
+        frameCount = 0; fpsTimer = 0;
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
