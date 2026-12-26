@@ -1,98 +1,125 @@
-<!DOCTYPE html>
+v2_html = """<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Patang 3D - Pipa Combate Style Prototype</title>
+  <title>Patang 3D v2 - Pecha & Thumb Reel</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; touch-action: none; }
-    body, html { width: 100%; height: 100%; overflow: hidden; background: #1e3c72; font-family: system-ui, -apple-system, sans-serif; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #1e293b; font-family: system-ui, -apple-system, sans-serif; }
     #canvas-container { width: 100%; height: 100%; position: relative; }
-    
-    /* Minimal HUD */
+
     #hud {
-      position: absolute; top: 14px; left: 14px; right: 14px;
+      position: absolute; top: 12px; left: 12px; right: 12px;
       display: flex; justify-content: space-between; align-items: flex-start;
-      pointer-events: none; z-index: 10; color: #fff;
+      pointer-events: none; z-index: 10; color: #f8fafc; gap: 10px;
     }
     .badge {
-      background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255,255,255,0.2); border-radius: 12px;
-      padding: 8px 12px; font-size: 13px; line-height: 1.4;
+      background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 12px;
+      padding: 8px 12px; font-size: 12px; line-height: 1.45;
     }
     .badge strong { color: #fbbf24; }
-    #tension-bar-wrap {
-      width: 120px; height: 8px; background: rgba(255,255,255,0.2);
-      border-radius: 99px; overflow: hidden; margin-top: 5px;
+    #tension-wrap {
+      width: 124px; height: 7px; background: rgba(255,255,255,0.2);
+      border-radius: 999px; overflow: hidden; margin-top: 5px;
     }
-    #tension-bar {
-      height: 100%; width: 50%; background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444);
-      transition: width 0.05s linear;
+    #tension-fill {
+      height: 100%; width: 50%;
+      background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444);
     }
-
-    /* Bottom-Right Swipe Zone Indicator (subtle, no fixed buttons) */
-    #swipe-zone-hint {
-      position: absolute; bottom: 18px; right: 18px; width: 145px; height: 145px;
-      border: 1.5px dashed rgba(255,255,255,0.28); border-radius: 22px;
-      background: rgba(255,255,255,0.04); pointer-events: none;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      color: rgba(255,255,255,0.7); font-size: 11px; text-align: center; gap: 6px;
-      z-index: 10;
+    #pecha-wrap {
+      width: 124px; height: 6px; background: rgba(255,255,255,0.15);
+      border-radius: 999px; overflow: hidden; margin-top: 4px;
     }
-    #swipe-zone-hint.active {
-      border-color: #fbbf24; background: rgba(251, 191, 36, 0.12); color: #fff;
+    #pecha-fill {
+      height: 100%; width: 0%;
+      background: #22c55e;
     }
 
-    /* Left-side Steer Hint */
-    #steer-hint {
-      position: absolute; bottom: 18px; left: 18px;
-      background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 12px; padding: 8px 12px; color: rgba(255,255,255,0.8);
-      font-size: 11px; pointer-events: none; z-index: 10;
+    #callout {
+      position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+      font-size: 32px; font-weight: 900; letter-spacing: 2px;
+      color: #fde047; text-shadow: 0 4px 18px rgba(0,0,0,0.65);
+      opacity: 0; pointer-events: none; z-index: 20; transition: opacity 0.16s ease;
+    }
+    #callout.show { opacity: 1; }
+
+    #thumb-ring {
+      position: absolute; width: 92px; height: 92px; border-radius: 50%;
+      border: 2px solid rgba(251, 191, 36, 0.85);
+      background: radial-gradient(circle, rgba(251,191,36,0.18), rgba(251,191,36,0.02));
+      transform: translate(-50%, -50%); pointer-events: none; display: none; z-index: 15;
     }
 
-    /* Start / Audio Unlock Overlay */
+    #mini-hint {
+      position: absolute; bottom: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; pointer-events: none; z-index: 10;
+      font-size: 11px; color: rgba(255,255,255,0.75);
+    }
+    #mini-hint span {
+      background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 999px; padding: 5px 10px;
+    }
+
     #start-overlay {
-      position: absolute; inset: 0; background: rgba(10, 18, 35, 0.72);
+      position: absolute; inset: 0; background: rgba(9, 14, 28, 0.78);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       z-index: 30; color: #fff; text-align: center; padding: 20px;
     }
     #start-btn {
-      margin-top: 16px; background: #f59e0b; color: #111827; font-weight: 700;
-      border: none; padding: 12px 28px; border-radius: 999px; font-size: 15px; cursor: pointer;
-      box-shadow: 0 8px 24px rgba(245,158,11,0.4);
+      margin-top: 16px; background: #f59e0b; color: #0f172a; font-weight: 800;
+      border: none; padding: 12px 30px; border-radius: 999px; font-size: 15px; cursor: pointer;
+    }
+    #audio-controls {
+      position: absolute; bottom: 48px; right: 14px; z-index: 22;
+      display: flex; gap: 6px;
+    }
+    .mini-btn {
+      background: rgba(15, 23, 42, 0.65); color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 8px;
+      padding: 5px 9px; font-size: 11px; cursor: pointer;
     }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
+  <div id="thumb-ring"></div>
+  <div id="callout">KAI PO CHE!</div>
 
   <div id="hud">
     <div class="badge">
-      <div><strong>STATE:</strong> <span id="state-label">DRIFT</span></div>
-      <div><strong>DISTANCE:</strong> <span id="dist-label">6.5</span> m</div>
-      <div><strong>TENSION:</strong> <span id="tension-label">0.50</span></div>
-      <div id="tension-bar-wrap"><div id="tension-bar"></div></div>
+      <div><strong>MODE:</strong> <span id="mode-lbl">DRIFT</span></div>
+      <div><strong>SCORE:</strong> <span id="score-lbl">0</span> | <strong>CUTS:</strong> <span id="cuts-lbl">0</span></div>
+      <div><strong>TENSION:</strong> <span id="tension-lbl">0.50</span></div>
+      <div id="tension-wrap"><div id="tension-fill"></div></div>
+      <div><strong>PECHA:</strong> <span id="pecha-lbl">0%</span></div>
+      <div id="pecha-wrap"><div id="pecha-fill"></div></div>
     </div>
     <div class="badge" style="text-align:right;">
-      <div><strong>WIND:</strong> 14 km/h ↗</div>
-      <div><strong>FPS:</strong> <span id="fps-label">60</span></div>
+      <div><strong>WIND:</strong> 15 km/h</div>
+      <div><strong>FPS:</strong> <span id="fps-lbl">60</span></div>
+      <div id="audio-status" style="color:#38bdf8;">AUDIO: LOCKED</div>
     </div>
   </div>
 
-  <div id="steer-hint">LEFT HALF: Drag Left/Right to Steer</div>
-  <div id="swipe-zone-hint">
-    <span>▲ DHEEL (Forward)</span>
-    <span style="font-size:18px;opacity:0.8;">◎</span>
-    <span>▼ KHEENCH (Pull)</span>
+  <div id="audio-controls">
+    <button class="mini-btn" id="mute-btn">MUTE: OFF</button>
+    <label class="mini-btn" for="wav-input">LOAD WAV</label>
+    <input type="file" id="wav-input" accept="audio/*" multiple style="display:none;" />
+  </div>
+
+  <div id="mini-hint">
+    <span>LEFT: Drag to Steer</span>
+    <span>RIGHT THUMB: Pull = Kheench | Push = Dheel (12px deadzone)</span>
   </div>
 
   <div id="start-overlay">
-    <h1 style="font-size:28px;margin-bottom:8px;">Patang 3D</h1>
-    <p style="max-width:340px;font-size:14px;color:#cbd5e1;">
-      Bottom-right thumb drag: <b>Neeche pull = Kheench</b>, <b>Upar drag = Dheel</b>.<br>
-      Left half drag: Steer patang left/right.
+    <h1 style="font-size:28px;margin-bottom:8px;">Patang 3D v2</h1>
+    <p style="max-width:360px;font-size:13px;color:#cbd5e1;line-height:1.5;">
+      Bottom-right thumb drag sets reel tension with deadzone + inertia.<br>
+      Cross lines with the rival kite and time <b>Kheench</b> to cut!
     </p>
     <button id="start-btn">FLY KITE</button>
   </div>
@@ -101,310 +128,492 @@
     // --- 1. SCENE, CAMERA & RENDERER ---
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.FogExp2(0xcbe8ff, 0.014);
+    const skyColor = new THREE.Color(0x6fb1e8);
+    scene.background = skyColor;
+    scene.fog = new THREE.FogExp2(0xc7dff5, 0.011);
 
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
-    // Fixed rooftop camera angle
-    camera.position.set(0, 2.2, 6.2);
-    camera.lookAt(0, 4.5, -10);
+    const baseFov = window.innerWidth > window.innerHeight ? 70 : 76;
+    const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.1, 350);
+    camera.position.set(0, 2.3, 6.6);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     container.appendChild(renderer.domElement);
 
-    // --- 2. LIGHTING ---
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd4a373, 0.9);
-    scene.add(hemiLight);
+    // --- 2. LIGHTING & SKYLINE ---
+    scene.add(new THREE.HemisphereLight(0xfff7ed, 0xc2956e, 0.95));
+    const sun = new THREE.DirectionalLight(0xffe8c2, 1.25);
+    sun.position.set(16, 26, 14);
+    scene.add(sun);
 
-    const sunLight = new THREE.DirectionalLight(0xfff3d6, 1.2);
-    sunLight.position.set(18, 28, 12);
-    sunLight.castShadow = true;
-    scene.add(sunLight);
-
-    // --- 3. ROOFTOP ENVIRONMENT ---
-    const roofGeo = new THREE.BoxGeometry(12, 0.5, 10);
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9 });
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.set(0, -0.25, 4);
-    roof.receiveShadow = true;
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 0.6, 12),
+      new THREE.MeshStandardMaterial({ color: 0xa89f91, roughness: 0.92 })
+    );
+    roof.position.set(0, -0.3, 4.2);
     scene.add(roof);
 
-    // Parapet wall
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6ccb2, roughness: 0.85 });
-    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(12, 1.0, 0.35), wallMat);
-    frontWall.position.set(0, 0.5, -0.8);
-    scene.add(frontWall);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe3c7a8, roughness: 0.85 });
+    const parapetFront = new THREE.Mesh(new THREE.BoxGeometry(16, 1.15, 0.4), wallMat);
+    parapetFront.position.set(0, 0.55, -0.9);
+    scene.add(parapetFront);
 
-    // Distant buildings for depth
-    const bldgColors = [0x94a3b8, 0xcbd5e1, 0xd6ccc2, 0xadb5bd];
-    for (let i = 0; i < 16; i++) {
-      const h = 4 + Math.random() * 10;
+    // Water tank landmark on rooftop
+    const tank = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 1.5, 14),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+    );
+    tank.position.set(-5.2, 1.2, 1.2);
+    scene.add(tank);
+
+    // Distant city silhouettes
+    const bldgColors = [0x64748b, 0x94a3b8, 0xb8a99a, 0x475569];
+    for (let i = 0; i < 24; i++) {
+      const h = 5 + Math.random() * 13;
       const b = new THREE.Mesh(
-        new THREE.BoxGeometry(3 + Math.random() * 4, h, 3 + Math.random() * 4),
+        new THREE.BoxGeometry(3.2 + Math.random() * 4.2, h, 3.2 + Math.random() * 4.2),
         new THREE.MeshStandardMaterial({ color: bldgColors[i % bldgColors.length], roughness: 0.95 })
       );
-      b.position.set((i - 8) * 5.2 + (Math.random() - 0.5) * 2, h / 2 - 12, -16 - Math.random() * 24);
+      b.position.set((i - 12) * 4.6 + (Math.random() - 0.5) * 2, h / 2 - 14, -14 - Math.random() * 34);
       scene.add(b);
     }
 
-    // --- 4. INDIAN PATANG (DIAMOND KITE + TAIL) ---
-    const kiteGroup = new THREE.Group();
+    // --- 3. KITE FACTORY ---
+    function createKite(colorHex, tailHex) {
+      const g = new THREE.Group();
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0.95);
+      shape.lineTo(0.78, 0.05);
+      shape.lineTo(0, -0.95);
+      shape.lineTo(-0.78, 0.05);
+      shape.closePath();
 
-    const kiteShape = new THREE.Shape();
-    kiteShape.moveTo(0, 0.9);
-    kiteShape.lineTo(0.75, 0.05);
-    kiteShape.lineTo(0, -0.9);
-    kiteShape.lineTo(-0.75, 0.05);
-    kiteShape.closePath();
+      const body = new THREE.Mesh(
+        new THREE.ShapeGeometry(shape),
+        new THREE.MeshStandardMaterial({ color: colorHex, side: THREE.DoubleSide, roughness: 0.55 })
+      );
+      g.add(body);
 
-    const kiteGeo = new THREE.ShapeGeometry(kiteShape);
-    const kiteMat = new THREE.MeshStandardMaterial({
-      color: 0xff5722, side: THREE.DoubleSide, roughness: 0.55
-    });
-    const kiteMesh = new THREE.Mesh(kiteGeo, kiteMat);
-    kiteGroup.add(kiteMesh);
+      const spineMat = new THREE.MeshBasicMaterial({ color: 0x291d18 });
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.9, 0.035), spineMat));
+      const bow = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.035, 0.035), spineMat);
+      bow.position.set(0, 0.05, 0.01);
+      g.add(bow);
 
-    // Center bamboo spine (thadda)
-    const spineMat = new THREE.MeshBasicMaterial({ color: 0x3e2723 });
-    const spineV = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.8, 0.03), spineMat);
-    kiteGroup.add(spineV);
+      const tailShape = new THREE.Shape();
+      tailShape.moveTo(0, -0.92);
+      tailShape.lineTo(0.2, -1.35);
+      tailShape.lineTo(-0.2, -1.35);
+      tailShape.closePath();
+      const tail = new THREE.Mesh(
+        new THREE.ShapeGeometry(tailShape),
+        new THREE.MeshStandardMaterial({ color: tailHex, side: THREE.DoubleSide })
+      );
+      g.add(tail);
+      return g;
+    }
 
-    // Bow bamboo (kaman)
-    const bowH = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.03, 0.03), spineMat);
-    bowH.position.set(0, 0.05, 0.01);
-    kiteGroup.add(bowH);
+    const playerKite = createKite(0xff5722, 0xfbbf24);
+    playerKite.position.set(0, 5.4, -7.0);
+    scene.add(playerKite);
 
-    // Triangular tail (pooch)
-    const tailShape = new THREE.Shape();
-    tailShape.moveTo(0, -0.88);
-    tailShape.lineTo(0.18, -1.25);
-    tailShape.lineTo(-0.18, -1.25);
-    tailShape.closePath();
-    const tailMesh = new THREE.Mesh(
-      new THREE.ShapeGeometry(tailShape),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
-    );
-    kiteGroup.add(tailMesh);
+    const rivalKite = createKite(0x0ea5e9, 0xf43f5e);
+    rivalKite.position.set(3.2, 6.2, -8.2);
+    scene.add(rivalKite);
 
-    kiteGroup.position.set(0, 5.2, -6.5);
-    scene.add(kiteGroup);
-
-    // --- 5. CHARKHI (ANCHOR POINT ON RIGHT HAND) ---
-    const anchorPos = new THREE.Vector3(0.65, 1.35, 3.6);
+    // Charkhi anchor
+    const anchorPos = new THREE.Vector3(0.7, 1.35, 3.8);
     const charkhi = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.42, 16),
-      new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 })
+      new THREE.CylinderGeometry(0.18, 0.18, 0.45, 16),
+      new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65 })
     );
     charkhi.rotation.z = Math.PI / 2;
     charkhi.position.copy(anchorPos);
     scene.add(charkhi);
 
-    // --- 6. VERLET MANJA STRING PHYSICS ---
-    const NUM_NODES = 18;
-    const nodes = [];
-    for (let i = 0; i < NUM_NODES; i++) {
-      const t = i / (NUM_NODES - 1);
-      const pos = new THREE.Vector3().lerpVectors(anchorPos, kiteGroup.position, t);
-      nodes.push({ pos: pos.clone(), old: pos.clone() });
-    }
-    const lineGeo = new THREE.BufferGeometry().setFromPoints(nodes.map(n => n.pos));
-    const lineMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, linewidth: 2 });
-    const manjaLine = new THREE.Line(lineGeo, lineMat);
-    scene.add(manjaLine);
+    const rivalAnchor = new THREE.Vector3(12.0, 0.8, -14.0);
 
-    // --- 7. GAME STATE & VARIABLES ---
-    let lineTension = 0.5;   // 0.2 = dheel (slack), 1.0 = kheench (tight)
-    let kiteDistance = 6.5;  // meters
-    let steerYaw = 0.0;      // -45 to +45 deg
-    let actionState = 'DRIFT'; // 'DRIFT' | 'KHEENCH' | 'DHEEL'
-
-    // Touch / Pointer Controls
-    let rightActive = false, rightId = null, rightStartY = 0;
-    let leftActive = false, leftId = null, leftLastX = 0;
-    const swipeHint = document.getElementById('swipe-zone-hint');
-
-    function handleStart(id, x, y) {
-      const w = window.innerWidth, h = window.innerHeight;
-      if (x > w * 0.5 && y > h * 0.45) {
-        rightActive = true; rightId = id; rightStartY = y;
-        swipeHint.classList.add('active');
-      } else if (x <= w * 0.5) {
-        leftActive = true; leftId = id; leftLastX = x;
+    // --- 4. VERLET CHAINS ---
+    function createChain(count, startVec, endVec, colorHex) {
+      const nodes = [];
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const pos = new THREE.Vector3().lerpVectors(startVec, endVec, t);
+        nodes.push({ pos: pos.clone(), old: pos.clone() });
       }
+      const geo = new THREE.BufferGeometry().setFromPoints(nodes.map(n => n.pos));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex }));
+      scene.add(line);
+      return { nodes, geo, line };
     }
 
-    function handleMove(id, x, y) {
-      if (rightActive && id === rightId) {
-        const deltaY = y - rightStartY;
-        if (deltaY > 28) {
-          actionState = 'KHEENCH';
-        } else if (deltaY < -28) {
-          actionState = 'DHEEL';
-        } else {
-          actionState = 'DRIFT';
-        }
+    const NODE_COUNT = 24;
+    const playerChain = createChain(NODE_COUNT, anchorPos, playerKite.position, 0xf8fafc);
+    const rivalChain = createChain(NODE_COUNT, rivalAnchor, rivalKite.position, 0xfde047);
+
+    // --- 5. AUDIO ENGINE (Audible Web Audio + Optional WAV Buffers) ---
+    let audioCtx = null, masterGain = null, windGain = null, windFilter = null, ratchetGain = null, ratchetOsc = null;
+    let muted = false;
+    let customCharkhiBuffer = null, customWindBuffer = null, customSource = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.7;
+        masterGain.connect(audioCtx.destination);
+
+        // Filtered ambient wind noise
+        const bufSize = audioCtx.sampleRate * 2;
+        const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.65;
+
+        const windSrc = audioCtx.createBufferSource();
+        windSrc.buffer = noiseBuf;
+        windSrc.loop = true;
+        windFilter = audioCtx.createBiquadFilter();
+        windFilter.type = 'bandpass';
+        windFilter.frequency.value = 420;
+        windFilter.Q.value = 0.9;
+        windGain = audioCtx.createGain();
+        windGain.gain.value = 0.08;
+        windSrc.connect(windFilter);
+        windFilter.connect(windGain);
+        windGain.connect(masterGain);
+        windSrc.start();
+
+        // Audible reel ratchet / whir synth (140-480 Hz)
+        ratchetOsc = audioCtx.createOscillator();
+        ratchetOsc.type = 'triangle';
+        ratchetOsc.frequency.value = 180;
+        ratchetGain = audioCtx.createGain();
+        ratchetGain.gain.value = 0.0;
+        ratchetOsc.connect(ratchetGain);
+        ratchetGain.connect(masterGain);
+        ratchetOsc.start();
       }
-      if (leftActive && id === leftId) {
-        const dx = x - leftLastX;
-        leftLastX = x;
-        steerYaw = Math.max(-45, Math.min(45, steerYaw + dx * 0.22));
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
       }
+      document.getElementById('audio-status').textContent = muted ? 'AUDIO: MUTED' : 'AUDIO: LIVE';
     }
 
-    function handleEnd(id) {
-      if (rightActive && id === rightId) {
-        rightActive = false; rightId = null; actionState = 'DRIFT';
-        swipeHint.classList.remove('active');
-      }
-      if (leftActive && id === leftId) {
-        leftActive = false; leftId = null;
-      }
+    function playSnapSound() {
+      if (!audioCtx || muted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(85, now + 0.16);
+      g.gain.setValueAtTime(0.45, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.19);
     }
 
-    // Touch events (Android / Mobile)
-    window.addEventListener('touchstart', e => {
-      for (const t of e.changedTouches) handleStart(t.identifier, t.clientX, t.clientY);
-    }, { passive: false });
-    window.addEventListener('touchmove', e => {
-      e.preventDefault();
-      for (const t of e.changedTouches) handleMove(t.identifier, t.clientX, t.clientY);
-    }, { passive: false });
-    window.addEventListener('touchend', e => {
-      for (const t of e.changedTouches) handleEnd(t.identifier);
+    document.getElementById('mute-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      muted = !muted;
+      if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(muted ? 0 : 0.7, audioCtx.currentTime, 0.03);
+      document.getElementById('mute-btn').textContent = muted ? 'MUTE: ON' : 'MUTE: OFF';
+      document.getElementById('audio-status').textContent = muted ? 'AUDIO: MUTED' : 'AUDIO: LIVE';
     });
 
-    // Mouse fallback (Laptop testing)
-    window.addEventListener('mousedown', e => handleStart('mouse', e.clientX, e.clientY));
-    window.addEventListener('mousemove', e => handleMove('mouse', e.clientX, e.clientY));
-    window.addEventListener('mouseup', () => handleEnd('mouse'));
+    document.getElementById('wav-input').addEventListener('change', async (e) => {
+      unlockAudio();
+      for (const file of e.target.files) {
+        const arr = await file.arrayBuffer();
+        const decoded = await audioCtx.decodeAudioData(arr);
+        if (file.name.toLowerCase().includes('charkhi')) customCharkhiBuffer = decoded;
+        else customWindBuffer = decoded;
+      }
+      if (customWindBuffer) {
+        if (customSource) customSource.stop();
+        customSource = audioCtx.createBufferSource();
+        customSource.buffer = customWindBuffer;
+        customSource.loop = true;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.25;
+        customSource.connect(g);
+        g.connect(masterGain);
+        customSource.start();
+      }
+      document.getElementById('audio-status').textContent = 'AUDIO: WAV LOADED';
+    });
 
-    // --- 8. PROCEDURAL WEB AUDIO (Placeholder for charkhi_spin.wav / wind_ambient.wav) ---
-    let audioCtx = null, charkhiGain = null, charkhiOsc = null;
-    function initAudio() {
-      if (audioCtx) return;
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      // Subtle wooden ratchet hum for Dheel
-      charkhiOsc = audioCtx.createOscillator();
-      charkhiOsc.type = 'sawtooth';
-      charkhiOsc.frequency.value = 18;
-      charkhiGain = audioCtx.createGain();
-      charkhiGain.gain.value = 0.0;
-      charkhiOsc.connect(charkhiGain);
-      charkhiGain.connect(audioCtx.destination);
-      charkhiOsc.start();
+    // --- 6. POINTER / TOUCH CONTROLS (DEADZONE + INERTIA) ---
+    let lineTension = 0.5;
+    let targetTension = 0.5;
+    let prevTension = 0.5;
+    let pullSpeed = 0;
+    let kiteDistance = 7.0;
+    let steerYaw = 0;
+    let mode = 'DRIFT';
+
+    let rightPointerId = null, rightStartY = 0;
+    let leftPointerId = null, leftLastX = 0;
+    const DEADZONE_PX = 12;
+    const thumbRing = document.getElementById('thumb-ring');
+
+    function onPointerDown(e) {
+      unlockAudio();
+      const w = window.innerWidth, h = window.innerHeight;
+      if (e.clientX > w * 0.52 && e.clientY > h * 0.35 && rightPointerId === null) {
+        rightPointerId = e.pointerId;
+        rightStartY = e.clientY;
+        thumbRing.style.display = 'block';
+        thumbRing.style.left = `${e.clientX}px`;
+        thumbRing.style.top = `${e.clientY}px`;
+      } else if (e.clientX <= w * 0.52 && leftPointerId === null) {
+        leftPointerId = e.pointerId;
+        leftLastX = e.clientX;
+      }
     }
 
+    function onPointerMove(e) {
+      if (e.pointerId === rightPointerId) {
+        const dy = e.clientY - rightStartY;
+        if (Math.abs(dy) < DEADZONE_PX) {
+          mode = 'DRIFT';
+          targetTension = 0.5;
+        } else if (dy > 0) {
+          mode = 'KHEENCH';
+          const norm = Math.min(1, (dy - DEADZONE_PX) / 110);
+          targetTension = 0.5 + Math.pow(norm, 0.8) * 0.5;
+        } else {
+          mode = 'DHEEL';
+          const norm = Math.min(1, (-dy - DEADZONE_PX) / 110);
+          targetTension = 0.5 - Math.pow(norm, 0.8) * 0.3;
+        }
+      }
+      if (e.pointerId === leftPointerId) {
+        const dx = e.clientX - leftLastX;
+        leftLastX = e.clientX;
+        steerYaw = Math.max(-45, Math.min(45, steerYaw + dx * 0.24));
+      }
+    }
+
+    function onPointerUp(e) {
+      if (e.pointerId === rightPointerId) {
+        rightPointerId = null;
+        mode = 'DRIFT';
+        targetTension = 0.5;
+        thumbRing.style.display = 'none';
+      }
+      if (e.pointerId === leftPointerId) {
+        leftPointerId = null;
+      }
+    }
+
+    const el = renderer.domElement;
+    el.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
     document.getElementById('start-btn').addEventListener('click', () => {
-      initAudio();
+      unlockAudio();
       document.getElementById('start-overlay').style.display = 'none';
     });
 
-    // --- 9. MAIN LOOP ---
-    const clock = new THREE.Clock();
-    let frameCount = 0, fpsTimer = 0;
+    // --- 7. RIVAL AI & PECHA STATE ---
+    let rivalState = 'FLY'; // 'FLY' | 'CUT'
+    let rivalFallVel = new THREE.Vector3();
+    let rivalRespawnTimer = 0;
+    let pechaMeter = 0; // 0..100
+    let hitstopTimer = 0;
+    let score = 0, cuts = 0;
 
-    const stateLabel = document.getElementById('state-label');
-    const distLabel = document.getElementById('dist-label');
-    const tensionLabel = document.getElementById('tension-label');
-    const tensionBar = document.getElementById('tension-bar');
-    const fpsLabel = document.getElementById('fps-label');
+    const calloutEl = document.getElementById('callout');
+    function showCallout(text) {
+      calloutEl.textContent = text;
+      calloutEl.classList.add('show');
+      setTimeout(() => calloutEl.classList.remove('show'), 1100);
+    }
 
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
+    function stepVerlet(chain, anchor, target, tension, dt, isFalling) {
+      const { nodes, geo } = chain;
+      const slack = THREE.MathUtils.mapLinear(tension, 0.2, 1.0, 0.018, 0.0015);
+      const dist = anchor.distanceTo(target);
+      const segLen = dist / (nodes.length - 1);
 
-      // Update tension, distance, and kite movement based on state
-      if (actionState === 'KHEENCH') {
-        lineTension = Math.min(1.0, lineTension + dt * 2.8);
-        kiteDistance = Math.max(4.0, kiteDistance - dt * 2.4);
-        kiteGroup.position.y += dt * 2.2;
-      } else if (actionState === 'DHEEL') {
-        lineTension = Math.max(0.2, lineTension - dt * 2.2);
-        kiteDistance = Math.min(18.0, kiteDistance + dt * 3.2);
-        kiteGroup.position.y -= dt * 0.6;
-        charkhi.rotation.x += dt * 14.0;
-      } else {
-        lineTension += (0.5 - lineTension) * dt * 2.0;
-      }
+      nodes[0].pos.copy(anchor);
+      if (!isFalling) nodes[nodes.length - 1].pos.copy(target);
 
-      // Gentle wind sway & bounds
-      const windX = Math.sin(elapsed * 1.1) * 0.4;
-      const windY = Math.cos(elapsed * 0.8) * 0.25;
-      const targetX = Math.sin(THREE.MathUtils.degToRad(steerYaw)) * (kiteDistance * 0.8) + windX;
-      const targetZ = anchorPos.z - kiteDistance;
-      kiteGroup.position.x += (targetX - kiteGroup.position.x) * dt * 4.0;
-      kiteGroup.position.z += (targetZ - kiteGroup.position.z) * dt * 4.0;
-      kiteGroup.position.y = Math.max(2.6, Math.min(14.0, kiteGroup.position.y + windY * dt));
-
-      // Bank/tilt kite naturally
-      kiteGroup.rotation.z = THREE.MathUtils.degToRad(-steerYaw * 0.6) + Math.sin(elapsed * 2.0) * 0.06;
-      kiteGroup.rotation.x = actionState === 'KHEENCH' ? -0.18 : (actionState === 'DHEEL' ? 0.22 : 0.0);
-
-      // Update audio gain
-      if (charkhiGain) {
-        const targetGain = actionState === 'DHEEL' ? 0.04 : 0.0;
-        charkhiGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.04);
-      }
-
-      // Update Verlet Manja String (gravity slack driven by lineTension)
-      const gravitySlack = THREE.MathUtils.mapLinear(lineTension, 0.2, 1.0, 0.016, 0.0012);
-      const totalDist = anchorPos.distanceTo(kiteGroup.position);
-      const segLen = totalDist / (NUM_NODES - 1);
-
-      nodes[0].pos.copy(anchorPos);
-      nodes[NUM_NODES - 1].pos.copy(kiteGroup.position);
-
-      for (let i = 1; i < NUM_NODES - 1; i++) {
+      for (let i = 1; i < nodes.length; i++) {
         const n = nodes[i];
         const vx = (n.pos.x - n.old.x) * 0.92;
         const vy = (n.pos.y - n.old.y) * 0.92;
         const vz = (n.pos.z - n.old.z) * 0.92;
         n.old.copy(n.pos);
         n.pos.x += vx;
-        n.pos.y += vy - gravitySlack;
+        n.pos.y += vy - slack;
         n.pos.z += vz;
       }
 
-      for (let iter = 0; iter < 5; iter++) {
-        for (let i = 0; i < NUM_NODES - 1; i++) {
+      for (let it = 0; it < 5; it++) {
+        for (let i = 0; i < nodes.length - 1; i++) {
           const a = nodes[i].pos, b = nodes[i + 1].pos;
           const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
           const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.0001;
           const diff = (d - segLen) / d;
-          if (i !== 0) {
-            a.x += dx * diff * 0.5; a.y += dy * diff * 0.5; a.z += dz * diff * 0.5;
-          }
-          if (i + 1 !== NUM_NODES - 1) {
+          if (i !== 0) { a.x += dx * diff * 0.5; a.y += dy * diff * 0.5; a.z += dz * diff * 0.5; }
+          if (!isFalling && i + 1 !== nodes.length - 1) {
             b.x -= dx * diff * 0.5; b.y -= dy * diff * 0.5; b.z -= dz * diff * 0.5;
           }
         }
       }
 
-      const positions = manjaLine.geometry.attributes.position.array;
-      for (let i = 0; i < NUM_NODES; i++) {
-        positions[i * 3] = nodes[i].pos.x;
-        positions[i * 3 + 1] = nodes[i].pos.y;
-        positions[i * 3 + 2] = nodes[i].pos.z;
+      const arr = geo.attributes.position.array;
+      for (let i = 0; i < nodes.length; i++) {
+        arr[i * 3] = nodes[i].pos.x;
+        arr[i * 3 + 1] = nodes[i].pos.y;
+        arr[i * 3 + 2] = nodes[i].pos.z;
       }
-      manjaLine.geometry.attributes.position.needsUpdate = true;
+      geo.attributes.position.needsUpdate = true;
+    }
 
-      // Dynamic camera follow (subtle)
-      camera.lookAt(kiteGroup.position.x * 0.35, Math.max(3.5, kiteGroup.position.y * 0.65), -8);
+    function closestDistBetweenChains(c1, c2) {
+      let minD = 999;
+      for (let i = 2; i < c1.nodes.length - 1; i += 2) {
+        const p = c1.nodes[i].pos;
+        for (let j = 2; j < c2.nodes.length - 1; j += 2) {
+          const d = p.distanceTo(c2.nodes[j].pos);
+          if (d < minD) minD = d;
+        }
+      }
+      return minD;
+    }
 
-      // Update HUD
-      stateLabel.textContent = actionState;
-      distLabel.textContent = kiteDistance.toFixed(1);
-      tensionLabel.textContent = lineTension.toFixed(2);
-      tensionBar.style.width = `${(lineTension * 100).toFixed(0)}%`;
+    // --- 8. MAIN LOOP ---
+    const clock = new THREE.Clock();
+    let frames = 0, fpsAcc = 0;
 
-      frameCount++; fpsTimer += dt;
-      if (fpsTimer >= 0.5) {
-        fpsLabel.textContent = Math.round(frameCount / fpsTimer);
-        frameCount = 0; fpsTimer = 0;
+    const modeLbl = document.getElementById('mode-lbl');
+    const scoreLbl = document.getElementById('score-lbl');
+    const cutsLbl = document.getElementById('cuts-lbl');
+    const tensionLbl = document.getElementById('tension-lbl');
+    const tensionFill = document.getElementById('tension-fill');
+    const pechaLbl = document.getElementById('pecha-lbl');
+    const pechaFill = document.getElementById('pecha-fill');
+    const fpsLbl = document.getElementById('fps-lbl');
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      if (hitstopTimer > 0) {
+        hitstopTimer -= rawDt;
+        renderer.render(scene, camera);
+        return;
+      }
+      const dt = rawDt;
+      const t = clock.elapsedTime;
+
+      // Reel inertia & tension
+      prevTension = lineTension;
+      lineTension += (targetTension - lineTension) * Math.min(1, dt * 6.5);
+      pullSpeed = (lineTension - prevTension) / Math.max(dt, 0.001);
+
+      if (mode === 'KHEENCH') {
+        kiteDistance = Math.max(4.5, kiteDistance - dt * 2.4);
+        playerKite.position.y += dt * 2.0;
+      } else if (mode === 'DHEEL') {
+        kiteDistance = Math.min(16.5, kiteDistance + dt * 3.0);
+        playerKite.position.y -= dt * 0.7;
+        charkhi.rotation.x += dt * 15.0;
+      }
+
+      const tx = Math.sin(THREE.MathUtils.degToRad(steerYaw)) * (kiteDistance * 0.72) + Math.sin(t * 1.1) * 0.35;
+      const tz = anchorPos.z - kiteDistance;
+      playerKite.position.x += (tx - playerKite.position.x) * dt * 4.2;
+      playerKite.position.z += (tz - playerKite.position.z) * dt * 4.2;
+      playerKite.position.y = THREE.MathUtils.clamp(playerKite.position.y + Math.cos(t * 0.9) * 0.25 * dt, 3.0, 12.5);
+      playerKite.rotation.z = THREE.MathUtils.degToRad(-steerYaw * 0.55) + Math.sin(t * 2.3) * 0.06;
+      playerKite.rotation.x = (lineTension - 0.5) * -0.55;
+
+      // Rival AI behavior
+      let rivalTension = 0.55;
+      if (rivalState === 'FLY') {
+        const rx = Math.sin(t * 0.55) * 4.5 + (playerKite.position.x > 0 ? -1.4 : 1.4);
+        const ry = 5.6 + Math.sin(t * 1.15) * 1.4;
+        const rz = -7.6 + Math.cos(t * 0.4) * 1.2;
+        rivalKite.position.lerp(new THREE.Vector3(rx, ry, rz), dt * 1.6);
+        rivalKite.rotation.z = Math.cos(t * 0.55) * 0.35;
+      } else {
+        rivalFallVel.y -= 4.8 * dt;
+        rivalKite.position.addScaledVector(rivalFallVel, dt);
+        rivalKite.rotation.z += 5.2 * dt;
+        rivalKite.rotation.x += 2.1 * dt;
+        rivalTension = 0.1;
+        rivalRespawnTimer -= dt;
+        if (rivalRespawnTimer <= 0) {
+          rivalState = 'FLY';
+          rivalFallVel.set(0, 0, 0);
+          rivalKite.position.set(4.5, 7.2, -9.0);
+          pechaMeter = 0;
+        }
+      }
+
+      // Pecha crossing detection
+      let engaged = false;
+      if (rivalState === 'FLY') {
+        const d = closestDistBetweenChains(playerChain, rivalChain);
+        if (d < 1.15) {
+          engaged = true;
+          const advantage = (lineTension - rivalTension) + Math.max(0, pullSpeed) * 0.35;
+          pechaMeter = THREE.MathUtils.clamp(pechaMeter + advantage * dt * 62, 0, 100);
+          if (pechaMeter >= 100) {
+            rivalState = 'CUT';
+            rivalFallVel.set((Math.random() - 0.5) * 3.2, 0.8, 1.5);
+            rivalRespawnTimer = 4.2;
+            cuts += 1;
+            score += 100;
+            hitstopTimer = 0.065;
+            playSnapSound();
+            showCallout('KAI PO CHE!');
+          }
+        } else {
+          pechaMeter = Math.max(0, pechaMeter - dt * 18);
+        }
+      }
+
+      // Dynamic FOV framing
+      const targetFov = baseFov + (engaged ? -4 : 0);
+      camera.fov += (targetFov - camera.fov) * dt * 6;
+      camera.updateProjectionMatrix();
+      camera.lookAt(playerKite.position.x * 0.32, Math.max(3.8, playerKite.position.y * 0.62), -8.5);
+
+      // Audio modulation
+      if (audioCtx && !muted && windFilter && ratchetOsc && ratchetGain) {
+        windFilter.frequency.setTargetAtTime(340 + lineTension * 520, audioCtx.currentTime, 0.05);
+        windGain.gain.setTargetAtTime(0.06 + lineTension * 0.08, audioCtx.currentTime, 0.05);
+        const speedMag = Math.abs(pullSpeed) + (mode === 'DHEEL' ? 0.55 : 0);
+        ratchetOsc.frequency.setTargetAtTime(160 + speedMag * 280, audioCtx.currentTime, 0.04);
+        ratchetGain.gain.setTargetAtTime(Math.min(0.22, speedMag * 0.14), audioCtx.currentTime, 0.04);
+      }
+
+      stepVerlet(playerChain, anchorPos, playerKite.position, lineTension, dt, false);
+      stepVerlet(rivalChain, rivalAnchor, rivalKite.position, rivalTension, dt, rivalState === 'CUT');
+
+      // HUD
+      modeLbl.textContent = engaged ? 'PECHA!' : mode;
+      scoreLbl.textContent = score;
+      cutsLbl.textContent = cuts;
+      tensionLbl.textContent = lineTension.toFixed(2);
+      tensionFill.style.width = `${(lineTension * 100).toFixed(0)}%`;
+      pechaLbl.textContent = `${Math.round(pechaMeter)}%`;
+      pechaFill.style.width = `${pechaMeter.toFixed(0)}%`;
+
+      frames++; fpsAcc += dt;
+      if (fpsAcc >= 0.5) {
+        fpsLbl.textContent = Math.round(frames / fpsAcc);
+        frames = 0; fpsAcc = 0;
       }
 
       renderer.render(scene, camera);
@@ -419,3 +628,8 @@
   </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(v2_html)
+print("Saved v2 index.html")
